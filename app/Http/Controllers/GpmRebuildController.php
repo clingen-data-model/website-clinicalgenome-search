@@ -7,42 +7,51 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 
 /**
- * Preview / Rebuild buttons on /panels: rebuild one group from its latest GPM
- * checkpoint plus the general events since (gpm:rebuild-panel).
+ * Preview / Rebuild buttons on /panels: re-read gpm-general-events from Kafka
+ * starting at a given offset, processing only this panel's / group's messages
+ * (php artisan query:gpm gpm-general-events --from-offset=N --affiliation-id=AFFILIATION_ID).
  */
 class GpmRebuildController extends Controller
 {
-    /**
-     * Dry run: show the checkpoint and the events that would be replayed.
-     */
-    public function preview(Panel $panel)
+    public function preview(Request $request, Panel $panel)
     {
-        return $this->run($panel, true);
+        return $this->run($request, $panel, true);
     }
 
-    public function rebuild(Panel $panel)
+    public function rebuild(Request $request, Panel $panel)
     {
-        return $this->run($panel, false);
+        return $this->run($request, $panel, false);
     }
 
-    protected function run(Panel $panel, bool $dryRun)
+    protected function run(Request $request, Panel $panel, bool $dryRun)
     {
-        if (empty($panel->gpm_id)) {
+        if (empty($panel->affiliate_id)) {
             return redirect()->route('panels.index')
-                ->with('rebuild_error', "{$panel->name} has no GPM uuid, so it cannot be rebuilt.");
+                ->with('rebuild_error', "{$panel->name} has no affiliation ID, so it cannot be rebuilt.");
         }
 
-        // Scanning packets and pushing to ProcessWire can outlast the default
-        // web request time limit.
+        $offset = $request->input('from_offset');
+        if (!is_numeric($offset) || (int) $offset < 0) {
+            return redirect()->route('panels.index')
+                ->with('rebuild_error', "Enter a starting offset (0 or more) to rebuild {$panel->name}.");
+        }
+        $offset = (int) $offset;
+
+        // Reading a long stretch of the topic can outlast the default web
+        // request time limit.
         @set_time_limit(0);
 
-        $options = ['group' => $panel->gpm_id];
+        $options = [
+            'topic'         => 'gpm-general-events',
+            '--from-offset' => $offset,
+            '--affiliation-id' => $panel->affiliate_id,
+        ];
         if ($dryRun) {
             $options['--dry-run'] = true;
         }
 
         try {
-            $exitCode = Artisan::call('gpm:rebuild-panel', $options);
+            $exitCode = Artisan::call('query:gpm', $options);
             $output = Artisan::output();
         } catch (\Throwable $e) {
             $exitCode = 1;
@@ -50,11 +59,12 @@ class GpmRebuildController extends Controller
         }
 
         return redirect()->route('panels.index')->with('rebuild_result', [
-            'panel_id' => $panel->id,
-            'name'     => $panel->name,
-            'dry_run'  => $dryRun,
-            'ok'       => $exitCode === 0,
-            'output'   => $output,
+            'panel_id'    => $panel->id,
+            'name'        => $panel->name,
+            'from_offset' => $offset,
+            'dry_run'     => $dryRun,
+            'ok'          => $exitCode === 0,
+            'output'      => $output,
         ]);
     }
 }

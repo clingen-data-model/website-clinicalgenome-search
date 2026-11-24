@@ -33,6 +33,11 @@ class PanelImportService
         $parent = data_get($data, 'parent');
         if (!is_null($parent)) {
             $this->assignParent($panel, $parent);
+        } elseif (is_array($data) && array_key_exists('parent', $data) && !is_null($panel->parent_id)) {
+            // parent sent explicitly as null = the group has no parent.
+            // (A missing key says nothing, so it leaves parent_id alone.)
+            $panel->parent_id = null;
+            $panel->save();
         }
 
         $this->syncAlwaysFields($panel, $data);

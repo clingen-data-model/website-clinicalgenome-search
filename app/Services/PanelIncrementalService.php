@@ -314,13 +314,29 @@ class PanelIncrementalService
     }
 
     /**
-     * Parent updated – create/link parent panel.
+     * Parent updated – link the new parent panel, or clear the parent.
+     *
+     * When the parent is removed, GPM sends a placeholder new_parent with no
+     * uuid ({"name": "none", "type": null, ...}). That means "no parent", so
+     * parent_id is cleared. This has to run after the snapshot pass, because
+     * data.group.parent in the same message can still show the OLD parent.
      */
     protected function handleParentUpdated(Panel $panel, array $data): void
     {
-        $parentData = data_get($data, 'data.new_parent');
+        // Key missing altogether = malformed event; leave the parent alone.
+        if (!array_key_exists('new_parent', (array) data_get($data, 'data', []))) {
+            return;
+        }
 
-        if (!$parentData || !($gpmId = data_get($parentData, 'uuid'))) {
+        $parentData = data_get($data, 'data.new_parent');
+        $gpmId = data_get($parentData, 'uuid');
+        $parentName = strtolower(trim((string) data_get($parentData, 'name')));
+
+        if (!$gpmId || $parentName === 'none') {
+            if (!is_null($panel->parent_id)) {
+                $panel->parent_id = null;
+                $panel->save();
+            }
             return;
         }
 
