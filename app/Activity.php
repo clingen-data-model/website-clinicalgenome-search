@@ -113,14 +113,48 @@ class Activity extends Model
     * Reason code descriptions
     *
     * */
+   /*
+    * Reason code descriptions
+    *
+    * */
     protected $reason_strings = [
-        'NEW_CURATION' => 'The curation is published for the first time',
-        'RECURATION_NEW_EVIDENCE' => 'Recurated due to the addition of new evidence',
-        'RECURATION_COMMUNITY_REQUEST' => 'Recurated on request of the community',
-        'RECURATION_ERROR_SCORE_CLASS' => 'Recurated due to a scoring error',
-        'RECURATION_TIMING' => 'Recurated due to a periodic requirement',
-        'RECURATION_DISCREP_RESOLUTION' => 'Recurated as part of discrepency resolution',
-        'RECURATION_FRAMEWORK' => 'Recurated to conform to a newer SOP',
+        'NEW_CURATION' => 'The first time a classification is published for this record.',
+        'RECURATION_NEW_EVIDENCE' => 'New evidence was evaluated since this classification was last published.',
+        'RECURATION_COMMUNITY_REQUEST' => 'The curation was reevaluated at the request of a user (either internal or external to ClinGen).',
+        'RECURATION_ERROR_SCORE_CLASS' => 'An error resulted in incorrect scoring and/or classification, prompting reevaluation.',
+        'RECURATION_TIMING' => 'A specific amount of time has passed (per recuration guidance), requiring reevaluation of the last approved version.',
+        'RECURATION_DISCREP_RESOLUTION' => 'A conflict with another group (e.g. ClinVar submitters for VCEPs, GenCC submitters for GCEPs) prompted reevaluation.',
+        'RECURATION_FRAMEWORK' => 'The curation was reevaluated to be consistent with a newer version of the cuation framework (e.g. SOP, specification, etc.).',
+        'ADMIN_UPDATE_DISEASE_NAME' => 'There was an update to the disease term that does not change the overall scope of the original curation (e.g. MONDO updates).',
+        'ADMIN_UPDATE_ERROR_CLASS' => 'This category includes administrative changes that do not change the overall classification and do not require review by the group, such as typo corrections, the addition of clarifying language to free text fields, adding contributors, etc.',
+        'ADMIN_UPDATE_SCHEMA_CHANGE' => 'The curation is republished because of a topic schema change.',
+        'ADMIN_UPDATE_TYPE_FORMAT' => '',
+        'ADMIN_UPDATE_SYSTEM_ERROR' => 'The curation is republished because of a system error.',
+        'ADMIN_UPDATE_OTHER' => 'The curation is republished due to a systematic issue not captured by the existing codes.',
+        // additional fields added per 8/2025 call
+        'SYSTEM_RECURATION_GENEGRAPH_CALCULATED' => 'The system has detected a significant classification and/or date change and has registered this as a recuration.',
+        'SYSTEM_MINOR_GENEGRAPH_CALCULATED' => 'The system has detected a change that does not significantly impact the outcome of the curation, (e.g., typographical error correction) and has registered this as a minor version change.',
+    ];
+
+
+    /**
+     * Change code descriptions
+     * 
+     */
+    protected $change_strings = [
+        'CLASSIFICATION_CHANGE' => 'The classification has changed as a result of this recuration',
+        'DISEASE_NAME_CHANGE'=> 'The disease name has changed, however, the ontology ID is still the same',
+        'DISEASE_ID_CHANGE' => 'The disease ontology ID has changed for this recuration',
+        'GENE_SYMBOL_CHANGE' => 'The gene symbol has changed, however, the HGNC ID is still the same',
+        'MOI_CHANGE' => 'The Mode of Inheritance has changed from the previous curation',
+        'MECHANISM_OF_DISEASE_CHANGE' => 'Undefined at this time',
+        'EXPERT_PANEL_CHANGE' => 'Ownership of the curation has transferred to a new Expert Panel or CDWG',
+        'SOP_CHANGE' => 'A new SOP was used for the recuration',
+        'OTHER_CHANGE' => 'A code to use where none other applies but the activity feels it is important to note the change.  This should be used sparingly.  If one or more activities has a frequent need, then a new formal change code should be added',
+        // additional fields added per 8/2025 call
+        'EVIDENCE_ADDED_CHANGE' => 'A new evidence item was added',
+        'SUMMARY_TEXT_CHANGE' => 'A minor text change was made in the Summary section',
+        'OTHER_TEXT_CHANGE' => 'A minot text change was made in the evidence or other text sections'
     ];
 
 
@@ -145,6 +179,18 @@ class Activity extends Model
     public function scopeSid($query, $id)
     {
         return $query->where('source_uuid', $id);
+    }
+
+
+    /**
+     * Query scope by alternate uuid
+     *
+     * @@param	string	$ident
+     * @return Illuminate\Database\Eloquent\Collection
+     */
+    public function scopeAid($query, $id)
+    {
+        return $query->where('alternate_uuid', $id);
     }
 
 
@@ -197,6 +243,15 @@ class Activity extends Model
     {
         $record = json_decode($message->payload);
 
+        if (isset($record))
+        {
+            //echo "...processing " . $record->references->source_uuid . "\n";
+        }
+        else
+        {
+            echo "...skipping null record \n";
+            return null;
+        }
 
         if ($record->event_subtype == "TEST")
             return;
@@ -235,27 +290,34 @@ class Activity extends Model
                 $activity = self::ACTIVITY_VALIDITY;
                 $source_prefix = 'CGGV:assertion_';                                 // handle bug in current validity data
                 $activity_string = 'GENE_DISEASE_VALIDITY';
+                //$alternate = basename($record->references->alternate_uuid);
+                $alternate = basename($record->references->additional_properties->gci_snapshot_id);
+                //$alternate = substr($alternate, 0, 36);
                 //$record->version->reasons = array($record->version->reasons);       // handle bug in current validity data
                 break;
             case 'ACTIONABILITY':
                 $activity = self::ACTIVITY_ACTIONABILITY;
                 $source_prefix = '';
                 $activity_string = $record->activity;
+                $alternate = basename($record->references->alternate_uuid);
                 break;
             case 'DOSAGE':
                 $activity = self::ACTIVITY_DOSAGE;
                 $source_prefix = '';
                 $activity_string = $record->activity;
+                $alternate = basename($record->references->alternate_uuid);
                 break;
             case 'VARIANT':
                 $activity = self::ACTIVITY_VARIANT;
                 $source_prefix = '';
                 $activity_string = $record->activity;
+                $alternate = basename($record->references->alternate_uuid);
                 break;
             default:
                 $activity = self::ACTIVITY_NONE;
                 $source_prefix = '';
                 $activity_string = 'UNKNOWN';
+                $alternate = basename($record->references->alternate_uuid);
         }
 
         $iri = $record->references->alternate_uuid ?? null;
@@ -294,7 +356,7 @@ class Activity extends Model
             'activity' => $activity,
             'activity_string' => $activity_string,
             'source_uuid' => isset($record->references->source_uuid) ? $source_prefix . basename($record->references->source_uuid) : null,
-            'alternate_uuid' => $record->references->alternate_uuid ?? null,
+            'alternate_uuid' => $alternate ?? null,
             'references' => $record->references,
             'affiliation' => $record->affiliation,
             'version' => $record->version,
