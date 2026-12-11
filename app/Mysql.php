@@ -164,6 +164,8 @@ class Mysql
 		//$collection = Acmg::with('gene')->with('disease')->groupBy('gene_symbol')->get();
         $collection = collect();
 
+        $startMemory = memory_get_usage();
+
         // get the list of gene relative to SF 3.2
         $genes = Gene::with('curations')->acmg59()->get();
 
@@ -225,6 +227,12 @@ class Mysql
 
 		$ngenes = $collection->unique('gene_hgnc_id')->count();
         $ndiseases = count(array_unique($diseases));
+        $endMemory = memory_get_usage();
+
+        $memoryUsedBytes = $endMemory - $startMemory;
+        $memoryUsedMB = round($memoryUsedBytes / 1024 / 1024, 2);
+
+        Log::info("Collection memory usage: {$memoryUsedMB} MB");
 
 		return (object) ['count' => $collection->count(), 'collection' => $collection,
 						'ngenes' => $ngenes, 'ndiseases' => $ndiseases];
