@@ -359,46 +359,48 @@
 						<!-- Actionability		-->
                         @php ($show_report = true) @endphp
                         @php ($first = true) @endphp
-						@foreach($actionability_reports[basename($disease->disease->iri)] as $key => $actionability)
-                            @foreach($actionability as $adult)
-								<tr>
-									<td class=" @if(!$first) border-0 @endif ">
-										@if($first)
-										<a tabindex="0" class="info-popover" data-container="body" data-toggle="popover" data-placement="top" data-trigger="focus" role="button" data-title="Learn more" data-href="https://www.clinicalgenome.org/curation-activities/clinical-actionability/" data-content="How does this genetic diagnosis impact medical management?"> <img style="width:20px" src="/images/clinicalActionability-on.png" alt="Clinicalactionability on"> Clinical Actionability <i class="glyphicon glyphicon-question-sign text-muted"></i></a>
-										@endif
-									</td>
+                        @if (isset($actionability_reports[basename($disease->disease->iri)]))
+                            @foreach($actionability_reports[basename($disease->disease->iri)] as $key => $actionability)
+                                @foreach($actionability as $adult)
+                                    <tr>
+                                        <td class=" @if(!$first) border-0 @endif ">
+                                            @if($first)
+                                            <a tabindex="0" class="info-popover" data-container="body" data-toggle="popover" data-placement="top" data-trigger="focus" role="button" data-title="Learn more" data-href="https://www.clinicalgenome.org/curation-activities/clinical-actionability/" data-content="How does this genetic diagnosis impact medical management?"> <img style="width:20px" src="/images/clinicalActionability-on.png" alt="Clinicalactionability on"> Clinical Actionability <i class="glyphicon glyphicon-question-sign text-muted"></i></a>
+                                            @endif
+                                        </td>
 
 
-									<td class=" @if(!$first) border-0 @endif ">
-                                        <span class="small">{{ App\Genelib::actionabilityReportString($adult->title) }}</span>
-                                    </td>
+                                        <td class=" @if(!$first) border-0 @endif ">
+                                            <span class="small">{{ App\Genelib::actionabilityReportString($adult->title) }}</span>
+                                        </td>
 
-                                    <td class=" @if(!$first) border-0 @endif ">
-                                        @if ($adult->affiliate_details['name'] == "Adult Actionability Working Group")
-                                        <a href="https://clinicalgenome.org/working-groups/actionability/adult-actionability-working-group/">Adult Actionability WG
-                                            <i class="fas fa-external-link-alt ml-1"></i></a>
-                                            @php ($show_report = false) @endphp
-                                        @else
-                                        <a href="https://clinicalgenome.org/working-groups/actionability/pediatric-actionability-working-group/">Pediatric Actionability WG
-                                            <i class="fas fa-external-link-alt"></i></a>
-                                            @php ($show_report = true) @endphp
-                                        @endif
-                                    </td>
+                                        <td class=" @if(!$first) border-0 @endif ">
+                                            @if ($adult->affiliate_details['name'] == "Adult Actionability Working Group")
+                                            <a href="https://clinicalgenome.org/working-groups/actionability/adult-actionability-working-group/">Adult Actionability WG
+                                                <i class="fas fa-external-link-alt ml-1"></i></a>
+                                                @php ($show_report = false) @endphp
+                                            @else
+                                            <a href="https://clinicalgenome.org/working-groups/actionability/pediatric-actionability-working-group/">Pediatric Actionability WG
+                                                <i class="fas fa-external-link-alt"></i></a>
+                                                @php ($show_report = true) @endphp
+                                            @endif
+                                        </td>
 
-									<td class=" @if(!$first) border-0 @endif ">
-                                        <a class="btn btn-default btn-block text-left mb-2 btn-classification" href="{{ $adult->url['scoreDetails'] }}">
-                                            <div class="text-muted small">{{ $record->displayActionType($adult->url['scoreDetails'], true) }}</div>
-                                             {{ App\Genelib::actionabilityAssertionString($adult->assertions['assertion']) }}
-										    @include('gene.includes.actionability_assertion_label_info', array('assertion'=> App\Genelib::actionabilityAssertionString($adult->assertions['assertion'])))
-									    </a>
-									</td>
+                                        <td class=" @if(!$first) border-0 @endif ">
+                                            <a class="btn btn-default btn-block text-left mb-2 btn-classification" href="{{ $adult->url['scoreDetails'] }}">
+                                                <div class="text-muted small">{{ $record->displayActionType($adult->url['scoreDetails'], true) }}</div>
+                                                {{ App\Genelib::actionabilityAssertionString($adult->assertions['assertion']) }}
+                                                @include('gene.includes.actionability_assertion_label_info', array('assertion'=> App\Genelib::actionabilityAssertionString($adult->assertions['assertion'])))
+                                            </a>
+                                        </td>
 
 
-									<td class=" @if(!$first) border-0 @endif "><a class="btn btn-xs btn-success btn-block btn-report" href="{{ $adult->url['scoreDetails'] }}"><i class="glyphicon glyphicon-file"></i> {{ $record->displayDate($adult->events['searchDates'][array_key_last($adult->events['searchDates'])]) }}</a></td>
-								</tr>
-                                @php ($first = false) @endphp
+                                        <td class=" @if(!$first) border-0 @endif "><a class="btn btn-xs btn-success btn-block btn-report" href="{{ $adult->url['scoreDetails'] }}"><i class="glyphicon glyphicon-file"></i> {{ $record->displayDate($adult->events['searchDates'][array_key_last($adult->events['searchDates'])]) }}</a></td>
+                                    </tr>
+                                    @php ($first = false) @endphp
+                                @endforeach
                             @endforeach
-						@endforeach
+                        @endif
 
 
 						<!-- Gene Dosage						-->
